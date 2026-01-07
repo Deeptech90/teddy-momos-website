@@ -1,0 +1,197 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Restaurant information
+model Restaurant {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  tagline     String?
+  description String?
+  logo        String?
+  heroImage   String?
+  address     String
+  city        String?
+  state       String?
+  zipCode     String?
+  latitude    Float?
+  longitude   Float?
+  phone       String
+  email       String?
+  whatsapp    String?
+  
+  // Hours stored as JSON: {"monday": {"open": "10:00", "close": "22:00"}, ...}
+  hours       Json?
+  
+  // Social media
+  facebook    String?
+  instagram   String?
+  twitter     String?
+  
+  // SEO
+  metaTitle   String?
+  metaDesc    String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Admin users
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // bcrypt hashed
+  name      String
+  role      UserRole @default(EDITOR)
+  active    Boolean  @default(true)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  auditLogs AuditLog[]
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+}
+
+// Menu categories
+model MenuCategory {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  order       Int        @default(0)
+  active      Boolean    @default(true)
+  
+  items       MenuItem[]
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  @@index([order])
+}
+
+// Menu items
+model MenuItem {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  
+  // Prices stored as JSON: {"half": 180, "full": 350} or {"regular": 250}
+  prices      Json
+  
+  image       String?
+  categoryId  String
+  category    MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  // Dietary info
+  isVeg       Boolean      @default(true)
+  isSpicy     Boolean      @default(false)
+  
+  active      Boolean      @default(true)
+  featured    Boolean      @default(false)
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  @@index([categoryId])
+  @@index([active, featured])
+}
+
+// Gallery images
+model GalleryImage {
+  id        String   @id @default(cuid())
+  url       String
+  thumbnail String?
+  caption   String?
+  altText   String
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([order, active])
+}
+
+// Table reservations
+model Reservation {
+  id            String            @id @default(cuid())
+  name          String
+  phone         String
+  email         String?
+  date          DateTime
+  time          String
+  partySize     Int
+  specialReqs   String?
+  status        ReservationStatus @default(PENDING)
+  notes         String?
+  
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  
+  @@index([date, status])
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+// Contact messages
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  message   String
+  isRead    Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([isRead, createdAt])
+}
+
+// Customer reviews
+model Review {
+  id          String   @id @default(cuid())
+  author      String
+  email       String?
+  rating      Int      // 1-5
+  title       String?
+  text        String
+  approved    Boolean  @default(false)
+  featured    Boolean  @default(false)
+  response    String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([approved, featured])
+}
+
+// Audit log for admin actions
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String   // "CREATE", "UPDATE", "DELETE"
+  entity    String   // "MenuItem", "GalleryImage", etc.
+  entityId  String?
+  changes   Json?    // What changed
+  
+  createdAt DateTime @default(now())
+  
+  @@index([userId, createdAt])
+  @@index([entity, createdAt])
+}
